@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<h1>Admin dashboard</h1>
+<div class="category-pills">
+    <a href="/admin" class="active">Overview</a>
+    <a href="/admin/videos">Videos</a>
+    <a href="/admin/queue">Queue</a>
+    <a href="/admin/monitor">Monitor</a>
+    <a href="/admin/storage">Storage</a>
+    <a href="/admin/ads">Ads</a>
+    <a href="/admin/users">Users</a>
+</div>
+<div class="stat-grid">
+    <div class="stat-card"><div class="value">{{ stats.total_users }}</div><div class="label">Users</div></div>
+    <div class="stat-card"><div class="value">{{ stats.total_videos }}</div><div class="label">Videos</div></div>
+    <div class="stat-card"><div class="value">{{ stats.processing_videos }}</div><div class="label">Processing</div></div>
+    <div class="stat-card"><div class="value">{{ stats.failed_videos }}</div><div class="label">Failed</div></div>
+    <div class="stat-card"><div class="value">{{ stats.total_storage_label }}</div><div class="label">Storage used</div></div>
+</div>
+{% endblock %}

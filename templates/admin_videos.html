@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Admin :: Videos{% endblock %}
+{% block content %}
+<h1>Admin dashboard</h1>
+<div class="category-pills">
+    <a href="/admin">Overview</a>
+    <a href="/admin/videos" class="active">Videos</a>
+    <a href="/admin/queue">Queue</a>
+    <a href="/admin/monitor">Monitor</a>
+    <a href="/admin/storage">Storage</a>
+    <a href="/admin/ads">Ads</a>
+    <a href="/admin/users">Users</a>
+</div>
+
+<div class="table-scroll">
+<table class="admin-table">
+    <tr><th>Title</th><th>Owner</th><th>Status</th><th>Views</th><th></th></tr>
+    {% for v in videos %}
+    <tr>
+        <td><a href="/watch/{{ v.id }}-{{ v.slug }}">{{ v.title }}</a></td>
+        <td>{{ v.owner_username }}</td>
+        <td>
+            {% if v.status == "ready" %}<span class="badge badge-ready">ready</span>
+            {% else if v.status == "failed" %}<span class="badge badge-failed">failed</span>
+            {% else %}<span class="badge badge-processing">processing</span>
+            {% endif %}
+        </td>
+        <td>{{ v.views }}</td>
+        <td>
+            <form class="inline-form" action="/admin/videos/{{ v.id }}/delete" method="post" onsubmit="return confirm('Delete this video?');">
+                <button type="submit" class="danger-btn">Delete</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+</div>
+{% endblock %}

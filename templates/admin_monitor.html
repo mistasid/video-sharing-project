@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Admin :: Monitor{% endblock %}
+{% block content %}
+<h1>Admin dashboard</h1>
+<div class="category-pills">
+    <a href="/admin">Overview</a>
+    <a href="/admin/videos">Videos</a>
+    <a href="/admin/queue">Queue</a>
+    <a href="/admin/monitor" class="active">Monitor</a>
+    <a href="/admin/storage">Storage</a>
+    <a href="/admin/ads">Ads</a>
+    <a href="/admin/users">Users</a>
+</div>
+
+<div class="monitor-grid">
+    <div class="monitor-card">
+        <div class="monitor-card-head">
+            <span class="monitor-label">CPU</span>
+            <span class="monitor-value" id="mon-cpu-pct">{{ snap.cpu_percent_round() }}%</span>
+        </div>
+        <div class="progress-bar-outer"><div class="progress-bar-inner" id="mon-cpu-bar" style="width: {{ snap.cpu_percent_round() }}%"></div></div>
+        <p class="form-hint">{{ snap.cpu_count }} logical cores</p>
+    </div>
+
+    <div class="monitor-card">
+        <div class="monitor-card-head">
+            <span class="monitor-label">Memory</span>
+            <span class="monitor-value" id="mon-mem-pct">{{ snap.mem_percent_round() }}%</span>
+        </div>
+        <div class="progress-bar-outer"><div class="progress-bar-inner" id="mon-mem-bar" style="width: {{ snap.mem_percent_round() }}%"></div></div>
+        <p class="form-hint" id="mon-mem-label">{{ snap.mem_label() }}</p>
+    </div>
+
+    <div class="monitor-card">
+        <div class="monitor-card-head">
+            <span class="monitor-label">Disk</span>
+            <span class="monitor-value" id="mon-disk-pct">{{ snap.disk_percent_round() }}%</span>
+        </div>
+        <div class="progress-bar-outer"><div class="progress-bar-inner" id="mon-disk-bar" style="width: {{ snap.disk_percent_round() }}%"></div></div>
+        <p class="form-hint" id="mon-disk-label">{{ snap.disk_label() }}</p>
+    </div>
+
+    <div class="monitor-card">
+        <div class="monitor-card-head">
+            <span class="monitor-label">Uptime</span>
+        </div>
+        <div class="monitor-big" id="mon-uptime">{{ snap.uptime_label() }}</div>
+        <p class="form-hint" id="mon-load">{{ snap.load_avg_label() }}</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function formatBytes(bytes) {
+        const gb = bytes / (1024 * 1024 * 1024);
+        return gb >= 1 ? gb.toFixed(1) + ' GB' : (bytes / (1024 * 1024)).toFixed(0) + ' MB';
+    }
+
+    function poll() {
+        fetch('/api/admin/monitor')
+            .then((r) => r.json())
+            .then((d) => {
+                const cpuPct = Math.round(d.cpu_percent);
+                document.getElementById('mon-cpu-pct').textContent = cpuPct + '%';
+                document.getElementById('mon-cpu-bar').style.width = cpuPct + '%';
+
+                const memPct = Math.round(d.mem_percent);
+                document.getElementById('mon-mem-pct').textContent = memPct + '%';
+                document.getElementById('mon-mem-bar').style.width = memPct + '%';
+                document.getElementById('mon-mem-label').textContent =
+                    formatBytes(d.mem_used_bytes) + ' / ' + formatBytes(d.mem_total_bytes);
+
+                const diskPct = Math.round(d.disk_percent);
+                document.getElementById('mon-disk-pct').textContent = diskPct + '%';
+                document.getElementById('mon-disk-bar').style.width = diskPct + '%';
+                document.getElementById('mon-disk-label').textContent =
+                    formatBytes(d.disk_used_bytes) + ' / ' + formatBytes(d.disk_total_bytes);
+
+                document.getElementById('mon-uptime').textContent = d.uptime_label;
+                document.getElementById('mon-load').textContent =
+                    'load ' + d.load_avg_1.toFixed(2) + ', ' + d.load_avg_5.toFixed(2) + ', ' + d.load_avg_15.toFixed(2);
+            })
+            .catch(() => {})
+            .finally(() => setTimeout(poll, 3000));
+    }
+    setTimeout(poll, 3000);
+</script>
+{% endblock %}

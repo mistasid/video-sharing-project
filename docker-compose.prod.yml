@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: videoshare
+      POSTGRES_PASSWORD: videoshare
+      POSTGRES_DB: videoshare
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command: server -dir=/data -s3 -s3.port=9000 -master.port=9333 -volume.port=9334 -filer.port=9335
+    ports:
+      - "9000:9000"
+    volumes:
+      - seaweed-data:/data
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - seaweedfs
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    volumes:
+      - app-tmp:/app/tmp_uploads
+
+volumes:
+  pgdata:
+  seaweed-data:
+  app-tmp:

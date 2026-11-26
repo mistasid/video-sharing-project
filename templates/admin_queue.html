@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Admin :: Queue{% endblock %}
+{% block content %}
+<h1>Admin dashboard</h1>
+<div class="category-pills">
+    <a href="/admin">Overview</a>
+    <a href="/admin/videos">Videos</a>
+    <a href="/admin/queue" class="active">Queue</a>
+    <a href="/admin/monitor">Monitor</a>
+    <a href="/admin/storage">Storage</a>
+    <a href="/admin/ads">Ads</a>
+    <a href="/admin/users">Users</a>
+</div>
+
+{% if jobs.is_empty() %}
+<p class="form-hint">Nothing is encoding or downloading right now.</p>
+{% else %}
+<div class="queue-list" id="queue-list">
+    {% for j in jobs %}
+    <div class="queue-row" id="queue-row-{{ j.id }}">
+        <div class="queue-row-head">
+            <strong>{{ j.title }}</strong>
+            <span class="form-hint">by {{ j.owner_username }}</span>
+            {% if j.source_url.is_some() %}<span class="badge badge-processing">URL upload</span>{% endif %}
+        </div>
+        {% if let Some(url) = j.source_url %}
+        <div class="form-hint queue-source-url">{{ url }}</div>
+        {% endif %}
+        <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="bar-{{ j.id }}" style="width: 0%"></div>
+        </div>
+        <div class="queue-meta">
+            <span id="stage-{{ j.id }}">&nbsp;</span>
+            <span id="pct-{{ j.id }}"></span>
+            <span id="rate-{{ j.id }}"></span>
+            <form class="inline-form" action="/admin/queue/{{ j.id }}/cancel" method="post" onsubmit="return confirm('Cancel and delete this job?');">
+                <button type="submit" class="danger-btn">Cancel</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let knownIds = new Set(
+        Array.from(document.querySelectorAll('.queue-row')).map((el) => el.id.replace('queue-row-', ''))
+    );
+
+    function poll() {
+        fetch('/api/admin/queue')
+            .then((r) => r.json())
+            .then((data) => {
+                const jobs = data.jobs || [];
+                const currentIds = new Set(jobs.map((j) => j.id));
+
+                if (currentIds.size !== knownIds.size || [...currentIds].some((id) => !knownIds.has(id))) {
+                    window.location.reload();
+                    return;
+                }
+
+                jobs.forEach((j) => {
+                    const bar = document.getElementById('bar-' + j.id);
+                    const stage = document.getElementById('stage-' + j.id);
+                    const pct = document.getElementById('pct-' + j.id);
+                    const rate = document.getElementById('rate-' + j.id);
+                    if (bar) bar.style.width = j.progress + '%';
+                    if (stage) stage.textContent = window.stageLabel(j.stage);
+                    if (pct) pct.textContent = j.progress + '%';
+                    if (rate) rate.textContent = window.formatRate(j.fps, j.speed_bytes_per_sec);
+                });
+            })
+            .catch(() => {})
+            .finally(() => setTimeout(poll, 1500));
+    }
+
+    poll();
+</script>
+{% endblock %}

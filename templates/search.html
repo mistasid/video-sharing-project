@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "macros.html" as macros %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Search results for &ldquo;{{ query }}&rdquo;</h1>
+
+{% if query.is_empty() %}
+<p class="form-hint">Type something in the search box above.</p>
+{% else if videos.is_empty() %}
+<p class="form-hint">No videos matched your search.</p>
+{% else %}
+<div class="video-grid">
+    {% for v in videos %}
+    {% call macros::video_card(v) %}
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

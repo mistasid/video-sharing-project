@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Admin :: Storage{% endblock %}
+{% block content %}
+<h1>Admin dashboard</h1>
+<div class="category-pills">
+    <a href="/admin">Overview</a>
+    <a href="/admin/videos">Videos</a>
+    <a href="/admin/queue">Queue</a>
+    <a href="/admin/monitor">Monitor</a>
+    <a href="/admin/storage" class="active">Storage</a>
+    <a href="/admin/ads">Ads</a>
+    <a href="/admin/users">Users</a>
+</div>
+
+<h2 class="section-heading">Storage servers</h2>
+<p class="form-hint">
+    New uploads go to whichever active server is marked <strong>primary</strong>. If none is
+    set, uploads use this instance's default storage (from its own environment config).
+    Provision a new node with <code>scripts/setup-storage-node.sh</code>, then add it here.
+</p>
+
+{% if servers.is_empty() %}
+<p class="form-hint">No additional storage servers registered yet - using default storage.</p>
+{% else %}
+<div class="table-scroll">
+<table class="admin-table">
+    <tr><th>Name</th><th>Endpoint</th><th>Bucket</th><th>Status</th><th></th></tr>
+    {% for s in servers %}
+    <tr>
+        <td>{{ s.name }}</td>
+        <td>{{ s.public_endpoint }}</td>
+        <td>{{ s.bucket }}</td>
+        <td>
+            {% if s.is_primary %}<span class="badge badge-ready">primary</span>
+            {% else if s.is_active %}<span class="badge badge-processing">active</span>
+            {% else %}<span class="badge badge-failed">disabled</span>
+            {% endif %}
+            <span class="form-hint" id="test-result-{{ s.id }}"></span>
+        </td>
+        <td>
+            <button type="button" class="btn-small" onclick="testServer('{{ s.id }}')">Test</button>
+            {% if !s.is_primary %}
+            <form class="inline-form" action="/admin/storage/{{ s.id }}/make-primary" method="post">
+                <button type="submit" class="btn-small">Make primary</button>
+            </form>
+            <form class="inline-form" action="/admin/storage/{{ s.id }}/toggle-active" method="post">
+                <button type="submit" class="btn-small">{% if s.is_active %}Disable{% else %}Enable{% endif %}</button>
+            </form>
+            {% endif %}
+            <form class="inline-form" action="/admin/storage/{{ s.id }}/delete" method="post" onsubmit="return confirm('Remove this storage server? Videos already stored there will keep working but admin tools will fall back to default storage for them.');">
+                <button type="submit" class="danger-btn">Remove</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+</div>
+{% endif %}
+
+<h2 class="section-heading" style="margin-top: 32px;">Add a server</h2>
+<div class="panel form-panel" style="margin: 0;">
+    {% if let Some(e) = error %}<p class="form-error">{{ e }}</p>{% endif %}
+    <form method="post" action="/admin/storage">
+        <div class="form-row">
+            <label>Name</label>
+            <input type="text" name="name" placeholder="storage-2" required>
+        </div>
+        <div class="form-row">
+            <label>Internal endpoint (used by the app to upload)</label>
+            <input type="text" name="endpoint" placeholder="http://1.2.3.4:9000" required>
+        </div>
+        <div class="form-row">
+            <label>Public endpoint (used in video URLs sent to viewers)</label>
+            <input type="text" name="public_endpoint" placeholder="http://1.2.3.4:9000" required>
+        </div>
+        <div class="form-row">
+            <label>Region</label>
+            <input type="text" name="region" value="us-east-1">
+        </div>
+        <div class="form-row">
+            <label>Bucket</label>
+            <input type="text" name="bucket" value="videos" required>
+        </div>
+        <div class="form-row">
+            <label>Access key</label>
+            <input type="text" name="access_key" required>
+        </div>
+        <div class="form-row">
+            <label>Secret key</label>
+            <input type="text" name="secret_key" required>
+        </div>
+        <button type="submit" class="submit-btn">Add server</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function testServer(id) {
+        const el = document.getElementById('test-result-' + id);
+        el.textContent = 'testing...';
+        fetch('/admin/storage/' + id + '/test', { method: 'POST' })
+            .then((r) => r.json())
+            .then((d) => {
+                el.textContent = d.ok ? '✓ ok' : '✗ ' + d.message;
+            })
+            .catch(() => { el.textContent = '✗ request failed'; });
+    }
+</script>
+{% endblock %}

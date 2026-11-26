@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="hero">
+    <div class="hero-copy">
+        <h1 class="hero-title">Share your videos, instantly.</h1>
+        <p class="hero-subtitle">
+            Upload from your device or paste a direct URL. We encode it to adaptive HLS
+            automatically and hand you a watch page and embed code — free, with live
+            progress the whole way through.
+        </p>
+        <a href="/upload" class="hero-cta">&uarr; Upload a video</a>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="3" opacity="0.35"/>
+            <circle cx="60" cy="60" r="40" fill="currentColor" opacity="0.15"/>
+            <path d="M50 42 L82 60 L50 78 Z" fill="currentColor"/>
+        </svg>
+    </div>
+</section>
+
+<section class="feature-grid">
+    <div class="feature-card">
+        <div class="feature-icon">&#128225;</div>
+        <h3 class="feature-title">Adaptive HLS streaming</h3>
+        <p class="feature-desc">Every upload is packaged into a multi-quality HLS ladder, so playback stays smooth on any connection.</p>
+    </div>
+    <div class="feature-card">
+        <div class="feature-icon">&#128279;</div>
+        <h3 class="feature-title">Upload a file or a URL</h3>
+        <p class="feature-desc">Drop a video from your device, or paste a direct link and we'll fetch and encode it for you.</p>
+    </div>
+    <div class="feature-card">
+        <div class="feature-icon">&#9889;</div>
+        <h3 class="feature-title">Live encoding progress</h3>
+        <p class="feature-desc">Watch your upload transcode in real time, with live progress, FPS, and transfer speed.</p>
+    </div>
+    <div class="feature-card">
+        <div class="feature-icon">&#127760;</div>
+        <h3 class="feature-title">Share anywhere</h3>
+        <p class="feature-desc">Every video gets a clean watch page and a ready-to-paste embed code for any site.</p>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}VideoShare{% endblock %} :: VideoShare</title>
+    <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header class="site-header">
+        <a class="logo" href="/">Video<span>Share</span></a>
+        <nav class="nav-links">
+            {% if let Some(user) = current_user %}
+                <a href="/upload">Upload</a>
+                <a href="/account">{{ user.username }}</a>
+                {% if user.is_admin() %}<a href="/admin">Admin</a>{% endif %}
+                <form class="inline-form" action="/logout" method="post">
+                    <button type="submit" class="link-btn">Log out</button>
+                </form>
+            {% else %}
+                <a href="/login">Log in</a>
+                <a href="/register" class="btn-small">Sign up</a>
+            {% endif %}
+        </nav>
+    </header>
+
+    <main class="site-main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <p>&copy; 2026 VideoShare &mdash; self-hosted video sharing.</p>
+    </footer>
+
+    <script src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
+    <script src="/static/js/progress.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,10 @@
+{% macro video_card(v) %}
+<a class="video-card" href="{{ v.watch_path() }}">
+    <div class="video-thumb">
+        <img src="{{ v.thumbnail_url }}" alt="{{ v.title }}" loading="lazy">
+        <span class="video-duration">{{ v.duration_formatted }}</span>
+    </div>
+    <div class="video-title">{{ v.title }}</div>
+    <div class="video-meta">{{ v.views }} views</div>
+</a>
+{% endmacro %}

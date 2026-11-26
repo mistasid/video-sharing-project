@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Admin :: Users{% endblock %}
+{% block content %}
+<h1>Admin dashboard</h1>
+<div class="category-pills">
+    <a href="/admin">Overview</a>
+    <a href="/admin/videos">Videos</a>
+    <a href="/admin/queue">Queue</a>
+    <a href="/admin/monitor">Monitor</a>
+    <a href="/admin/storage">Storage</a>
+    <a href="/admin/ads">Ads</a>
+    <a href="/admin/users" class="active">Users</a>
+</div>
+
+<div class="table-scroll">
+<table class="admin-table">
+    <tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr>
+    {% for u in users %}
+    <tr>
+        <td>{{ u.username }}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ u.role }}</td>
+        <td>{% if u.is_banned %}<span class="badge badge-failed">banned</span>{% else %}<span class="badge badge-ready">active</span>{% endif %}</td>
+        <td>
+            <form class="inline-form" action="/admin/users/{{ u.id }}/ban" method="post">
+                <button type="submit" class="danger-btn">{% if u.is_banned %}Unban{% else %}Ban{% endif %}</button>
+            </form>
+            <form class="inline-form" action="/admin/users/{{ u.id }}/promote" method="post">
+                <button type="submit" class="btn-small">{% if u.is_admin() %}Revoke admin{% else %}Make admin{% endif %}</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+</div>
+{% endblock %}

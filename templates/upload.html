@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Upload{% endblock %}
+{% block content %}
+<div class="panel form-panel">
+    <h1>Upload a video</h1>
+    {% if let Some(e) = error %}<p class="form-error">{{ e }}</p>{% endif %}
+
+    <div class="category-pills">
+        <a href="#" class="upload-mode-tab active" data-mode="file">From file</a>
+        <a href="#" class="upload-mode-tab" data-mode="url">From URL</a>
+    </div>
+
+    <form method="post" action="/upload" enctype="multipart/form-data" id="upload-form" class="upload-mode-panel" data-mode="file">
+        <div class="form-row">
+            <label>Title</label>
+            <input type="text" name="title" required>
+        </div>
+        <div class="form-row">
+            <label>Description</label>
+            <textarea name="description"></textarea>
+        </div>
+        <div class="form-row">
+            <label>Category</label>
+            <select name="category_id">
+                <option value="">None</option>
+                {% for c in categories %}
+                <option value="{{ c.id }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-row">
+            <label>Video file</label>
+            <input type="file" name="file" accept="video/*" id="file-input" required>
+            <p class="form-hint" id="file-size-label"></p>
+        </div>
+        <div id="upload-progress-row" hidden>
+            <div class="progress-bar-outer"><div class="progress-bar-inner" id="file-progress-bar"></div></div>
+            <p class="form-hint" id="file-progress-label"></p>
+        </div>
+        <button type="submit" class="submit-btn" id="upload-btn">Upload</button>
+        <p class="form-hint" id="upload-status"></p>
+    </form>
+
+    <form method="post" action="/upload/url" id="url-upload-form" class="upload-mode-panel" data-mode="url" hidden>
+        <div class="form-row">
+            <label>Title</label>
+            <input type="text" name="title" required>
+        </div>
+        <div class="form-row">
+            <label>Description</label>
+            <textarea name="description"></textarea>
+        </div>
+        <div class="form-row">
+            <label>Category</label>
+            <select name="category_id">
+                <option value="">None</option>
+                {% for c in categories %}
+                <option value="{{ c.id }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-row">
+            <label>Video URL</label>
+            <input type="url" name="source_url" placeholder="https://example.com/video.mp4" required>
+        </div>
+        <button type="submit" class="submit-btn" id="url-upload-btn">Fetch &amp; upload</button>
+        <p class="form-hint" id="url-upload-status"></p>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.querySelectorAll('.upload-mode-tab').forEach((tab) => {
+        tab.addEventListener('click', (e) => {
+            e.preventDefault();
+            const mode = tab.dataset.mode;
+            document.querySelectorAll('.upload-mode-tab').forEach((t) => t.classList.toggle('active', t === tab));
+            document.querySelectorAll('.upload-mode-panel').forEach((p) => {
+                p.hidden = p.dataset.mode !== mode;
+            });
+        });
+    });
+
+    function formatBytes(bytes) {
+        const mb = bytes / (1024 * 1024);
+        return mb >= 1 ? mb.toFixed(1) + ' MB' : (bytes / 1024).toFixed(0) + ' KB';
+    }
+
+    const fileInput = document.getElementById('file-input');
+    const fileSizeLabel = document.getElementById('file-size-label');
+    fileInput.addEventListener('change', function () {
+        const file = fileInput.files[0];
+        fileSizeLabel.textContent = file ? (file.name + ' — ' + formatBytes(file.size)) : '';
+    });
+
+    const uploadForm = document.getElementById('upload-form');
+    const uploadBtn = document.getElementById('upload-btn');
+    const uploadStatus = document.getElementById('upload-status');
+    const progressRow = document.getElementById('upload-progress-row');
+    const progressBar = document.getElementById('file-progress-bar');
+    const progressLabel = document.getElementById('file-progress-label');
+
+    uploadForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!fileInput.files[0]) return;
+
+        uploadBtn.disabled = true;
+        uploadStatus.textContent = '';
+        progressRow.hidden = false;
+        progressBar.style.width = '0%';
+        progressLabel.textContent = '0 MB / ' + formatBytes(fileInput.files[0].size) + ' (0%)';
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', uploadForm.action);
+
+        xhr.upload.addEventListener('progress', function (ev) {
+            if (!ev.lengthComputable) return;
+            const pct = Math.round((ev.loaded / ev.total) * 100);
+            progressBar.style.width = pct + '%';
+            progressLabel.textContent = formatBytes(ev.loaded) + ' / ' + formatBytes(ev.total) + ' (' + pct + '%)';
+        });
+
+        xhr.addEventListener('load', function () {
+            if (xhr.status >= 200 && xhr.status < 400) {
+                progressLabel.textContent = 'Upload complete — encoding started, redirecting...';
+                window.location.href = xhr.responseURL || '/account';
+            } else {
+                uploadStatus.textContent = 'Upload failed (status ' + xhr.status + ').';
+                uploadBtn.disabled = false;
+            }
+        });
+
+        xhr.addEventListener('error', function () {
+            uploadStatus.textContent = 'Upload failed due to a network error.';
+            uploadBtn.disabled = false;
+        });
+
+        xhr.send(new FormData(uploadForm));
+    });
+
+    document.getElementById('url-upload-form').addEventListener('submit', function () {
+        document.getElementById('url-upload-btn').disabled = true;
+        document.getElementById('url-upload-status').textContent =
+            'Starting download... you will be redirected to the video page where you can watch its progress live.';
+    });
+</script>
+{% endblock %}

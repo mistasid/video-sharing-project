@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Admin :: Ads{% endblock %}
+{% block content %}
+<h1>Admin dashboard</h1>
+<div class="category-pills">
+    <a href="/admin">Overview</a>
+    <a href="/admin/videos">Videos</a>
+    <a href="/admin/queue">Queue</a>
+    <a href="/admin/monitor">Monitor</a>
+    <a href="/admin/storage">Storage</a>
+    <a href="/admin/ads" class="active">Ads</a>
+    <a href="/admin/users">Users</a>
+</div>
+
+<h2 class="section-heading">Video ads</h2>
+<p class="form-hint">
+    Plays a pre-roll ad from your VAST tag before every ready video, using Google's IMA SDK.
+    Get a VAST tag URL from your ad network (e.g. an ad exchange or video ad network account).
+</p>
+
+<div class="panel form-panel" style="margin: 0;">
+    <form method="post" action="/admin/ads">
+        <div class="form-row">
+            <label style="flex-direction: row; align-items: center; gap: 8px; display: flex;">
+                <input type="checkbox" name="ads_enabled" {% if settings.ads_enabled %}checked{% endif %}>
+                Enable pre-roll VAST ads
+            </label>
+        </div>
+        <div class="form-row">
+            <label>VAST tag URL</label>
+            <input type="text" name="vast_tag_url" placeholder="https://your-ad-network.example/vast?..." value="{{ settings.vast_tag_url.clone().unwrap_or_default() }}">
+        </div>
+
+        <hr style="border-color: var(--border); margin: 24px 0;">
+
+        <div class="form-row">
+            <label style="flex-direction: row; align-items: center; gap: 8px; display: flex;">
+                <input type="checkbox" name="anti_adblock_enabled" {% if settings.anti_adblock_enabled %}checked{% endif %}>
+                Show a message to viewers using an ad blocker
+            </label>
+        </div>
+        <div class="form-row">
+            <label>Message</label>
+            <textarea name="anti_adblock_message">{{ settings.anti_adblock_message }}</textarea>
+        </div>
+
+        <button type="submit" class="submit-btn">Save</button>
+    </form>
+</div>
+{% endblock %}

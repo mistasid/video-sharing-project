@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<h1>My videos</h1>
+<p class="form-hint">Storage used: {{ storage_used_label }}</p>
+
+{% if videos.is_empty() %}
+<p class="form-hint">You haven't uploaded anything yet. <a href="/upload">Upload a video</a>.</p>
+{% else %}
+<div class="table-scroll">
+<table class="admin-table">
+    <tr><th>Title</th><th>Status</th><th>Views</th><th>Uploaded</th><th></th></tr>
+    {% for v in videos %}
+    <tr>
+        <td><a href="/watch/{{ v.id }}-{{ v.slug }}">{{ v.title }}</a></td>
+        <td>
+            {% if v.status == "ready" %}<span class="badge badge-ready">ready</span>
+            {% else if v.status == "failed" %}<span class="badge badge-failed">failed</span>
+            {% else %}
+            <span class="badge badge-processing" id="badge-{{ v.id }}">{{ v.stage_label() }} {{ v.progress_percent }}%</span>
+            <div class="progress-bar-outer" style="width: 120px;"><div class="progress-bar-inner" id="bar-{{ v.id }}" style="width: {{ v.progress_percent }}%"></div></div>
+            {% endif %}
+        </td>
+        <td>{{ v.views }}</td>
+        <td>{{ v.created_at.format("%Y-%m-%d") }}</td>
+        <td>
+            <form class="inline-form" action="/account/videos/{{ v.id }}/delete" method="post" onsubmit="return confirm('Delete this video?');">
+                <button type="submit" class="danger-btn">Delete</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const processingIds = Array.from(document.querySelectorAll('[id^="bar-"]')).map((el) => el.id.replace('bar-', ''));
+
+    function pollOne(id) {
+        fetch('/api/videos/' + id + '/status')
+            .then((r) => r.json())
+            .then((data) => {
+                if (data.status !== 'processing') {
+                    window.location.reload();
+                    return;
+                }
+                const bar = document.getElementById('bar-' + id);
+                const badge = document.getElementById('badge-' + id);
+                if (bar) bar.style.width = data.progress + '%';
+                if (badge) badge.textContent = window.stageLabel(data.stage) + ' ' + data.progress + '%';
+                setTimeout(() => pollOne(id), 2000);
+            })
+            .catch(() => setTimeout(() => pollOne(id), 4000));
+    }
+
+    processingIds.forEach(pollOne);
+</script>
+{% endblock %}

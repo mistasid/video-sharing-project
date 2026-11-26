@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}{{ video.title }}{% endblock %}
+{% block head %}
+{% if ad_settings.ads_enabled %}
+{% if ad_settings.vast_tag_url.is_some() %}
+<link href="https://cdn.jsdelivr.net/npm/videojs-ima/dist/videojs.ima.css" rel="stylesheet">
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="watch-layout">
+    <div>
+        {% if video.status == "ready" %}
+        <video
+            id="player"
+            class="video-js vjs-big-play-centered"
+            controls
+            playsinline
+            preload="auto"
+            {% if let Some(poster) = thumbnail_url %}poster="{{ poster }}"{% endif %}
+            {% if let Some(vast_url) = ad_settings.vast_tag_url %}{% if ad_settings.ads_enabled %}data-vast-url="{{ vast_url }}"{% endif %}{% endif %}
+            data-setup="{}"
+        >
+            {% if let Some(src) = hls_url %}
+            <source src="{{ src }}" type="application/x-mpegURL">
+            {% else %}
+            {% if let Some(src) = mp4_url %}
+            <source src="{{ src }}" type="video/mp4">
+            {% endif %}
+            {% endif %}
+            {% for sub in subtitles %}
+            <track kind="subtitles" src="{{ sub.url }}" srclang="{{ sub.language }}" label="{{ sub.label }}">
+            {% endfor %}
+            <p class="vjs-no-js">
+                To view this video please enable JavaScript, and consider upgrading to a
+                web browser that supports HTML5 video.
+            </p>
+        </video>
+        {% if ad_settings.anti_adblock_enabled %}
+        <div id="adsbox-bait" class="adsbox ad-banner ads" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;"></div>
+        <div class="panel form-error" id="adblock-notice" hidden style="margin-top:10px;">{{ ad_settings.anti_adblock_message }}</div>
+        {% endif %}
+        {% else if video.status == "failed" %}
+        <div class="panel">
+            <strong>Processing failed.</strong>
+            <p class="form-hint">{{ video.error_message.clone().unwrap_or_default() }}</p>
+        </div>
+        {% else %}
+        <div class="panel" id="processing-panel">
+            <strong>Still processing&hellip;</strong>
+            <div class="progress-bar-outer"><div class="progress-bar-inner" id="watch-progress-bar" style="width: {{ video.progress_percent }}%"></div></div>
+            <p class="processing-note" id="watch-progress-label">{{ video.stage_label() }} &mdash; {{ video.progress_percent }}%</p>
+        </div>
+        {% endif %}
+
+        <h1 class="watch-title">{{ video.title }}</h1>
+        <div class="watch-meta">
+            <span>{{ video.views }} views</span>
+            <span>by {{ owner_username }}</span>
+            {% if let Some(cat) = category_name %}<span>{{ cat }}</span>{% endif %}
+            <form class="inline-form" action="/watch/{{ video.id }}/vote" method="post">
+                <input type="hidden" name="value" value="1">
+                <button type="submit" class="vote-btn {% if my_vote == 1 %}active{% endif %}">&#128077; {{ video.likes }}</button>
+            </form>
+            <form class="inline-form" action="/watch/{{ video.id }}/vote" method="post">
+                <input type="hidden" name="value" value="-1">
+                <button type="submit" class="vote-btn {% if my_vote == -1 %}active{% endif %}">&#128078; {{ video.dislikes }}</button>
+            </form>
+            {% if let Some(src) = mp4_url %}<a class="btn-small" href="{{ src }}" download>Download</a>{% endif %}
+        </div>
+        <p class="watch-description">{{ video.description }}</p>
+
+        <div class="sidebar-box embed-box">
+            <h3>Embed</h3>
+            <textarea readonly onclick="this.select()">{{ embed_code }}</textarea>
+        </div>
+
+        {% if is_owner_or_admin %}
+        <div class="sidebar-box">
+            <h3>Subtitles</h3>
+            {% for sub in subtitles %}
+            <div class="comment">
+                <span>{{ sub.label }} ({{ sub.language }})</span>
+                <form class="inline-form" action="/watch/{{ video.id }}/subtitles/{{ sub.id }}/delete" method="post" style="margin-left: 8px;">
+                    <button type="submit" class="danger-btn">Remove</button>
+                </form>
+            </div>
+            {% endfor %}
+            <form action="/watch/{{ video.id }}/subtitles" method="post" enctype="multipart/form-data" style="margin-top: 12px;">
+                <div class="form-row">
+                    <label>Language code</label>
+                    <input type="text" name="language" placeholder="en" maxlength="10" value="en">
+                </div>
+                <div class="form-row">
+                    <label>Label</label>
+                    <input type="text" name="label" placeholder="English" value="English">
+                </div>
+                <div class="form-row">
+                    <label>SRT file</label>
+                    <input type="file" name="file" accept=".srt">
+                </div>
+                <button type="submit" class="submit-btn">Add subtitle</button>
+            </form>
+        </div>
+        {% endif %}
+
+        <div class="comments-section">
+            <h3>{{ comments.len() }} comments</h3>
+            {% if current_user.is_some() %}
+            <form class="comment-form" action="/watch/{{ video.id }}/comments" method="post">
+                <div class="form-row">
+                    <textarea name="body" placeholder="Add a comment..." required></textarea>
+                </div>
+                <button type="submit" class="submit-btn">Post comment</button>
+            </form>
+            {% else %}
+            <p class="form-hint"><a href="/login">Log in</a> to leave a comment.</p>
+            {% endif %}
+
+            {% for c in comments %}
+            <div class="comment">
+                <div class="comment-author">{{ c.username }}</div>
+                <p class="comment-body">{{ c.body }}</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <aside>
+        <div class="sidebar-box">
+            <h3>About</h3>
+            <p class="form-hint">Uploaded by {{ owner_username }}</p>
+        </div>
+    </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if video.status == "ready" %}
+{% if ad_settings.ads_enabled %}
+{% if let Some(vast_url) = ad_settings.vast_tag_url %}
+<script src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/videojs-contrib-ads/dist/videojs.ads.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/videojs-ima/dist/videojs.ima.min.js"></script>
+{% endif %}
+{% endif %}
+<script>
+    var playerEl = document.getElementById('player');
+    var player = videojs('player', { fluid: true, playbackRates: [0.5, 1, 1.5, 2] });
+    var vastUrl = playerEl.dataset.vastUrl;
+    if (vastUrl && player.ima) {
+        player.ima({ adTagUrl: vastUrl });
+    }
+    {% if ad_settings.anti_adblock_enabled %}
+    setTimeout(function () {
+        var bait = document.getElementById('adsbox-bait');
+        var notice = document.getElementById('adblock-notice');
+        if (bait && notice) {
+            var blocked = bait.offsetHeight === 0 || bait.offsetParent === null
+                || window.getComputedStyle(bait).display === 'none';
+            if (blocked) notice.hidden = false;
+        }
+    }, 600);
+    {% endif %}
+</script>
+{% else if video.status == "processing" %}
+<script>
+    function poll() {
+        fetch('/api/videos/{{ video.id }}/status')
+            .then((r) => r.json())
+            .then((data) => {
+                if (data.status !== 'processing') {
+                    window.location.reload();
+                    return;
+                }
+                const bar = document.getElementById('watch-progress-bar');
+                const label = document.getElementById('watch-progress-label');
+                if (bar) bar.style.width = data.progress + '%';
+                if (label) {
+                    const rate = window.formatRate(data.fps, data.speed_bytes_per_sec);
+                    label.textContent = window.stageLabel(data.stage) + ' — ' + data.progress + '%' + (rate ? ' (' + rate + ')' : '');
+                }
+                setTimeout(poll, 1500);
+            })
+            .catch(() => setTimeout(poll, 3000));
+    }
+    poll();
+</script>
+{% endif %}
+{% endblock %}

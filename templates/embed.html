@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ video.title }}</title>
+    <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet">
+    {% if ad_settings.ads_enabled %}
+    {% if ad_settings.vast_tag_url.is_some() %}
+    <link href="https://cdn.jsdelivr.net/npm/videojs-ima/dist/videojs.ima.css" rel="stylesheet">
+    {% endif %}
+    {% endif %}
+    <style>
+        html, body { margin: 0; background: #000; height: 100%; }
+        .video-js { width: 100%; height: 100%; }
+        .adblock-notice {
+            position: absolute; bottom: 8px; left: 8px; right: 8px;
+            background: rgba(20, 24, 32, 0.9); color: #eef1f4;
+            font: 13px -apple-system, Segoe UI, Roboto, sans-serif;
+            padding: 8px 12px; border-radius: 6px; z-index: 20;
+        }
+    </style>
+</head>
+<body>
+    <video
+        id="player"
+        class="video-js vjs-big-play-centered"
+        controls
+        playsinline
+        preload="auto"
+        {% if let Some(vast_url) = ad_settings.vast_tag_url %}{% if ad_settings.ads_enabled %}data-vast-url="{{ vast_url }}"{% endif %}{% endif %}
+        data-setup="{}"
+    >
+        {% if let Some(src) = hls_url %}
+        <source src="{{ src }}" type="application/x-mpegURL">
+        {% else %}
+        {% if let Some(src) = mp4_url %}
+        <source src="{{ src }}" type="video/mp4">
+        {% endif %}
+        {% endif %}
+        {% for sub in subtitles %}
+        <track kind="subtitles" src="{{ sub.url }}" srclang="{{ sub.language }}" label="{{ sub.label }}">
+        {% endfor %}
+    </video>
+    {% if ad_settings.anti_adblock_enabled %}
+    <div id="adsbox-bait" class="adsbox ad-banner ads" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;"></div>
+    <div class="adblock-notice" id="adblock-notice" hidden>{{ ad_settings.anti_adblock_message }}</div>
+    {% endif %}
+
+    <script src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
+    {% if ad_settings.ads_enabled %}
+    {% if ad_settings.vast_tag_url.is_some() %}
+    <script src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/videojs-contrib-ads/dist/videojs.ads.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/videojs-ima/dist/videojs.ima.min.js"></script>
+    {% endif %}
+    {% endif %}
+    <script>
+        var playerEl = document.getElementById('player');
+        var player = videojs('player', { fluid: true });
+        var vastUrl = playerEl.dataset.vastUrl;
+        if (vastUrl && player.ima) {
+            player.ima({ adTagUrl: vastUrl });
+        }
+        {% if ad_settings.anti_adblock_enabled %}
+        setTimeout(function () {
+            var bait = document.getElementById('adsbox-bait');
+            var notice = document.getElementById('adblock-notice');
+            if (bait && notice) {
+                var blocked = bait.offsetHeight === 0 || bait.offsetParent === null
+                    || window.getComputedStyle(bait).display === 'none';
+                if (blocked) notice.hidden = false;
+            }
+        }, 600);
+        {% endif %}
+    </script>
+</body>
+</html>
