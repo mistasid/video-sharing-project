@@ -138,8 +138,8 @@
 
 {% block scripts %}
 {% if video.status == "ready" %}
-<script src="/static/js/vendor/videojs-contrib-quality-levels.min.js"></script>
-<script src="/static/js/quality-selector.js"></script>
+<script src="/static/js/vendor/videojs-contrib-quality-levels.min.js?v=2"></script>
+<script src="/static/js/quality-selector.js?v=2"></script>
 {% if ad_settings.ads_enabled %}
 {% if let Some(vast_url) = ad_settings.vast_tag_url %}
 <script src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
