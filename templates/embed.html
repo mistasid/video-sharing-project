@@ -48,8 +48,8 @@
     {% endif %}
 
     <script src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/videojs-contrib-quality-levels/dist/videojs-contrib-quality-levels.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/videojs-http-source-selector/dist/videojs-http-source-selector.min.js"></script>
+    <script src="/static/js/vendor/videojs-contrib-quality-levels.min.js"></script>
+    <script src="/static/js/quality-selector.js"></script>
     {% if ad_settings.ads_enabled %}
     {% if ad_settings.vast_tag_url.is_some() %}
     <script src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
@@ -60,8 +60,8 @@
     <script>
         var playerEl = document.getElementById('player');
         var player = videojs('player', { fluid: true });
-        if (player.httpSourceSelector) {
-            player.httpSourceSelector();
+        if (window.attachQualitySelector) {
+            attachQualitySelector(player);
         }
         var vastUrl = playerEl.dataset.vastUrl;
         if (vastUrl && player.ima) {

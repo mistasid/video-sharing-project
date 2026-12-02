@@ -351,3 +351,14 @@ table.admin-table th, table.admin-table td {
     .search-form { order: 3; flex-basis: 100%; max-width: none; }
     .watch-meta { flex-wrap: wrap; gap: 10px; }
 }
+
+/* Self-hosted quality selector button: guarantee a visible glyph even if
+   the video.js icon font class doesn't render for some reason. */
+.vjs-quality-selector .vjs-icon-placeholder:before {
+    content: "\2699"; /* gear unicode character, independent of icon font */
+    font-family: inherit;
+    font-size: 1.4em;
+}
+.vjs-quality-selector .vjs-menu-item.vjs-selected {
+    color: var(--accent);
+}
