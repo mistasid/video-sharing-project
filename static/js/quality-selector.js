@@ -18,32 +18,34 @@
         var qualityLevels = player.qualityLevels();
         var selectedIndex = -1; // -1 = Auto (ABR)
 
-        var Button = videojs.getComponent('MenuButton');
-        var MenuItem = videojs.getComponent('MenuItem');
+        var MenuButtonBase = videojs.getComponent('MenuButton');
+        var MenuItemBase = videojs.getComponent('MenuItem');
 
-        var QualityMenuItem = videojs.extend(MenuItem, {
-            constructor: function (playerObj, options) {
-                MenuItem.call(this, playerObj, options);
+        var button; // assigned below; referenced by handleClick after construction
+
+        class QualityMenuItem extends MenuItemBase {
+            constructor(playerObj, options) {
+                super(playerObj, options);
                 this.levelIndex = options.levelIndex;
-            },
-            handleClick: function () {
+            }
+            handleClick() {
                 selectedIndex = this.levelIndex;
                 for (var i = 0; i < qualityLevels.length; i++) {
                     qualityLevels[i].enabled = (selectedIndex === -1 || i === selectedIndex);
                 }
                 button.update();
-            },
-        });
+            }
+        }
 
-        var QualitySelectorButton = videojs.extend(Button, {
-            constructor: function (playerObj, options) {
-                Button.call(this, playerObj, options);
+        class QualitySelectorButton extends MenuButtonBase {
+            constructor(playerObj, options) {
+                super(playerObj, options);
                 this.controlText('Quality');
-            },
-            buildCSSClass: function () {
-                return 'vjs-quality-selector ' + Button.prototype.buildCSSClass.call(this);
-            },
-            createItems: function () {
+            }
+            buildCSSClass() {
+                return 'vjs-quality-selector ' + super.buildCSSClass();
+            }
+            createItems() {
                 var items = [];
                 items.push(new QualityMenuItem(this.player(), {
                     label: 'Auto',
@@ -60,14 +62,14 @@
                     }));
                 }
                 return items;
-            },
-        });
+            }
+        }
 
         if (!videojs.getComponent('QualitySelectorButton')) {
             videojs.registerComponent('QualitySelectorButton', QualitySelectorButton);
         }
 
-        var button = player.controlBar.addChild('QualitySelectorButton', {}, player.controlBar.children().length - 1);
+        button = player.controlBar.addChild('QualitySelectorButton', {}, player.controlBar.children().length - 1);
 
         qualityLevels.on('addqualitylevel', function () {
             button.update();
