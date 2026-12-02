@@ -54,10 +54,15 @@ pub struct Video {
     pub speed_bytes_per_sec: Option<i64>,
     pub source_url: Option<String>,
     pub storage_server_id: Option<Uuid>,
+    pub source_height: Option<i32>,
     pub created_at: DateTime<Utc>,
 }
 
 impl Video {
+    pub fn quality_label(&self) -> Option<String> {
+        self.source_height.map(|h| format!("{h}p"))
+    }
+
     pub fn duration_formatted(&self) -> String {
         let total = self.duration_seconds.max(0) as u32;
         let h = total / 3600;

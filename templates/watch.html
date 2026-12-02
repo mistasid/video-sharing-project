@@ -58,6 +58,7 @@
             <span>{{ video.views }} views</span>
             <span>by {{ owner_username }}</span>
             {% if let Some(cat) = category_name %}<span>{{ cat }}</span>{% endif %}
+            {% if let Some(q) = video.quality_label() %}<span class="badge badge-ready">{{ q }}</span>{% endif %}
             <form class="inline-form" action="/watch/{{ video.id }}/vote" method="post">
                 <input type="hidden" name="value" value="1">
                 <button type="submit" class="vote-btn {% if my_vote == 1 %}active{% endif %}">&#128077; {{ video.likes }}</button>
@@ -137,6 +138,8 @@
 
 {% block scripts %}
 {% if video.status == "ready" %}
+<script src="https://cdn.jsdelivr.net/npm/videojs-contrib-quality-levels/dist/videojs-contrib-quality-levels.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/videojs-http-source-selector/dist/videojs-http-source-selector.min.js"></script>
 {% if ad_settings.ads_enabled %}
 {% if let Some(vast_url) = ad_settings.vast_tag_url %}
 <script src="https://imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
@@ -147,6 +150,9 @@
 <script>
     var playerEl = document.getElementById('player');
     var player = videojs('player', { fluid: true, playbackRates: [0.5, 1, 1.5, 2] });
+    if (player.httpSourceSelector) {
+        player.httpSourceSelector();
+    }
     var vastUrl = playerEl.dataset.vastUrl;
     if (vastUrl && player.ima) {
         player.ima({ adTagUrl: vastUrl });

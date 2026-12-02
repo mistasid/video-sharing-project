@@ -117,6 +117,9 @@ async fn run(
         speed_bytes_per_sec: None,
     });
     let duration = transcode::probe_duration_seconds(&state.cfg.ffprobe_path, input_path).await?;
+    let source_height = transcode::probe_video_height(&state.cfg.ffprobe_path, input_path)
+        .await
+        .unwrap_or(720);
     let thumb_at = (duration / 10).clamp(1, 10);
 
     let _ = tx.send(ProgressUpdate {
@@ -152,6 +155,7 @@ async fn run(
         input_path,
         &hls_dir,
         duration,
+        source_height,
         |pct, fps| {
             let _ = tx.send(ProgressUpdate {
                 stage: "encoding_hls",
@@ -207,6 +211,7 @@ async fn run(
                mp4_key = $5,
                hls_master_key = $6,
                storage_server_id = $7,
+               source_height = $8,
                error_message = NULL
            WHERE id = $1"#,
     )
@@ -217,6 +222,7 @@ async fn run(
     .bind(&mp4_key)
     .bind(&hls_master_key)
     .bind(dest.server_id)
+    .bind(source_height as i32)
     .execute(&mut *dbtx)
     .await?;
 

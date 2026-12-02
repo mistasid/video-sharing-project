@@ -23,6 +23,36 @@ pub async fn convert_srt_to_vtt(ffmpeg_path: &str, input: &Path, output: &Path) 
     Ok(())
 }
 
+/// Probe the height (in pixels) of a media file's first video stream.
+pub async fn probe_video_height(ffprobe_path: &str, input: &Path) -> anyhow::Result<u32> {
+    let output = Command::new(ffprobe_path)
+        .kill_on_drop(true)
+        .args([
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=height",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+        ])
+        .arg(input)
+        .output()
+        .await?;
+
+    if !output.status.success() {
+        anyhow::bail!(
+            "ffprobe failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    let text = String::from_utf8_lossy(&output.stdout);
+    let height: u32 = text.trim().lines().next().unwrap_or("").parse().unwrap_or(720);
+    Ok(height.max(1))
+}
+
 /// Probe a media file's duration in whole seconds using ffprobe.
 pub async fn probe_duration_seconds(ffprobe_path: &str, input: &Path) -> anyhow::Result<i32> {
     let output = Command::new(ffprobe_path)
@@ -159,44 +189,97 @@ pub async fn transcode_to_mp4(
     run_with_progress(cmd, total_duration_secs, on_progress).await
 }
 
-/// Package an adaptive-bitrate HLS ladder (480p + 720p) with a master
-/// playlist, so Video.js (via its built-in VHS engine) can switch quality.
+/// Pick which renditions to encode for a given source height: the source's
+/// own height uncapped (so a 1080p upload stays available at 1080p, not
+/// capped down), plus up to two standard rungs below it for ABR. Never
+/// upscales - a 480p source just gets a single 480p rendition.
+fn build_quality_ladder(source_height: u32) -> Vec<u32> {
+    let mut heights = vec![source_height];
+    for h in [1080u32, 720, 480, 360] {
+        if h < source_height && heights.len() < 3 {
+            heights.push(h);
+        }
+    }
+    heights.sort_unstable_by(|a, b| b.cmp(a));
+    heights.dedup();
+    heights
+}
+
+/// Rough video bitrate/maxrate/bufsize for a given rendition height,
+/// scaled relative to a 1080p/4500kbps baseline.
+fn bitrate_for_height(height: u32) -> (String, String, String) {
+    let kbps = ((height as f64 / 1080.0) * 4500.0).round().clamp(400.0, 4500.0) as u32;
+    let maxrate = (kbps as f64 * 1.07).round() as u32;
+    let bufsize = (kbps as f64 * 1.5).round() as u32;
+    (format!("{kbps}k"), format!("{maxrate}k"), format!("{bufsize}k"))
+}
+
+/// Package an adaptive-bitrate HLS ladder with a master playlist, so
+/// Video.js (via its built-in VHS engine, plus a quality-selector plugin)
+/// can switch between renditions. The ladder always includes the source's
+/// own resolution as its top rung - it never upscales past it.
 /// Returns the file name of the master playlist inside `output_dir`.
 pub async fn transcode_to_hls(
     ffmpeg_path: &str,
     input: &Path,
     output_dir: &Path,
     total_duration_secs: i32,
+    source_height: u32,
     on_progress: impl FnMut(u8, Option<f32>),
 ) -> anyhow::Result<String> {
     tokio::fs::create_dir_all(output_dir).await?;
 
-    let segment_pattern = output_dir.join("%v_%03d.ts");
-    let stream_pattern = output_dir.join("%v.m3u8");
+    let heights = build_quality_ladder(source_height);
+    let n = heights.len();
+
+    let mut filter = format!("[0:v]split={n}");
+    for i in 0..n {
+        filter.push_str(&format!("[v{i}]"));
+    }
+    filter.push(';');
+    for (i, h) in heights.iter().enumerate() {
+        if i > 0 {
+            filter.push(';');
+        }
+        filter.push_str(&format!("[v{i}]scale=-2:{h}[v{i}out]"));
+    }
 
     let mut cmd = Command::new(ffmpeg_path);
-    cmd.arg("-y")
-        .arg("-i")
-        .arg(input)
-        .args([
-            "-filter_complex",
-            "[0:v]split=2[v1][v2];[v1]scale=-2:480[v1out];[v2]scale=-2:720[v2out]",
-            "-map", "[v1out]", "-c:v:0", "libx264", "-preset", "veryfast",
-            "-b:v:0", "900k", "-maxrate:v:0", "963k", "-bufsize:v:0", "1350k",
-            "-map", "[v2out]", "-c:v:1", "libx264", "-preset", "veryfast",
-            "-b:v:1", "2500k", "-maxrate:v:1", "2675k", "-bufsize:v:1", "3750k",
-            "-map", "a:0", "-c:a:0", "aac", "-b:a:0", "128k", "-ac", "2",
-            "-map", "a:0", "-c:a:1", "aac", "-b:a:1", "128k", "-ac", "2",
-            "-f", "hls",
-            "-hls_time", "6",
-            "-hls_playlist_type", "vod",
-            "-hls_flags", "independent_segments",
-            "-var_stream_map", "v:0,a:0,name:480p v:1,a:1,name:720p",
-            "-master_pl_name", "master.m3u8",
-        ])
-        .arg("-hls_segment_filename")
-        .arg(&segment_pattern)
-        .arg(&stream_pattern);
+    cmd.arg("-y").arg("-i").arg(input);
+    cmd.arg("-filter_complex").arg(&filter);
+
+    for (i, h) in heights.iter().enumerate() {
+        let (bitrate, maxrate, bufsize) = bitrate_for_height(*h);
+        cmd.arg("-map").arg(format!("[v{i}out]"));
+        cmd.arg(format!("-c:v:{i}")).arg("libx264");
+        cmd.arg("-preset").arg("veryfast");
+        cmd.arg(format!("-b:v:{i}")).arg(&bitrate);
+        cmd.arg(format!("-maxrate:v:{i}")).arg(&maxrate);
+        cmd.arg(format!("-bufsize:v:{i}")).arg(&bufsize);
+    }
+    for i in 0..n {
+        cmd.arg("-map").arg("a:0");
+        cmd.arg(format!("-c:a:{i}")).arg("aac");
+        cmd.arg(format!("-b:a:{i}")).arg("128k");
+        cmd.arg("-ac").arg("2");
+    }
+
+    let var_stream_map: Vec<String> = heights
+        .iter()
+        .enumerate()
+        .map(|(i, h)| format!("v:{i},a:{i},name:{h}p"))
+        .collect();
+
+    cmd.args([
+        "-f", "hls",
+        "-hls_time", "6",
+        "-hls_playlist_type", "vod",
+        "-hls_flags", "independent_segments",
+    ]);
+    cmd.arg("-var_stream_map").arg(var_stream_map.join(" "));
+    cmd.arg("-master_pl_name").arg("master.m3u8");
+    cmd.arg("-hls_segment_filename").arg(output_dir.join("%v_%03d.ts"));
+    cmd.arg(output_dir.join("%v.m3u8"));
 
     run_with_progress(cmd, total_duration_secs, on_progress).await?;
 
