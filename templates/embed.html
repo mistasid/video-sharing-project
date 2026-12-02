@@ -59,7 +59,14 @@
     {% endif %}
     <script>
         var playerEl = document.getElementById('player');
-        var player = videojs('player', { fluid: true });
+        var player = videojs('player', {
+            fluid: true,
+            html5: {
+                vhs: { overrideNative: true },
+                nativeAudioTracks: false,
+                nativeVideoTracks: false
+            }
+        });
         if (window.attachQualitySelector) {
             attachQualitySelector(player);
         }
