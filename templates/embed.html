@@ -59,14 +59,16 @@
     {% endif %}
     <script>
         var playerEl = document.getElementById('player');
+        var sourceEl = playerEl.querySelector('source');
         var player = videojs('player', {
             fluid: true,
-            html5: {
-                vhs: { overrideNative: true },
-                nativeAudioTracks: false,
-                nativeVideoTracks: false
-            }
+            html5: { vhs: { overrideNative: true } },
+            nativeAudioTracks: false,
+            nativeVideoTracks: false
         });
+        if (sourceEl) {
+            player.src({ src: sourceEl.getAttribute('src'), type: sourceEl.getAttribute('type') });
+        }
         if (window.attachQualitySelector) {
             attachQualitySelector(player);
         }
